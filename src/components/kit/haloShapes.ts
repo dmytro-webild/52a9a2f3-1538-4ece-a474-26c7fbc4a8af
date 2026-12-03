@@ -162,6 +162,174 @@ const ribbon = (glass: THREE.Material): HaloBuilt => {
 
 const AXES = ["x", "y", "z"] as const;
 
+const masterCard = (glass: THREE.Material, core: THREE.Material): HaloBuilt => {
+  const g = new THREE.Group();
+
+  const cardWidth = 3.37;
+  const cardHeight = 2.12;
+  const cardDepth = 0.045;
+  const cardRadius = 0.12;
+
+  // Premium obsidian dark navy metallic physical material with clearcoat
+  const cardBodyMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#070d1a"),
+    metalness: 0.92,
+    roughness: 0.16,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+    reflectivity: 0.95,
+  });
+
+  // Polished gold metallic trim for edges, emblem, and details
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#d4af37"),
+    metalness: 0.95,
+    roughness: 0.14,
+  });
+
+  // Mastercard Red & Orange metallic materials
+  const mcRedMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#eb001b"),
+    metalness: 0.85,
+    roughness: 0.15,
+    clearcoat: 1.0,
+  });
+
+  const mcOrangeMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#f79e1b"),
+    metalness: 0.85,
+    roughness: 0.15,
+    clearcoat: 1.0,
+    transparent: true,
+    opacity: 0.92,
+  });
+
+  // Main Card Body
+  const bodyGeo = new RoundedBoxGeometry(cardWidth, cardHeight, cardDepth, 4, cardRadius);
+  const cardMesh = new THREE.Mesh(bodyGeo, cardBodyMat);
+  g.add(cardMesh);
+
+  // Gold Bevel Edge Frame Around Perimeter
+  const borderGeo = new RoundedBoxGeometry(cardWidth + 0.02, cardHeight + 0.02, cardDepth * 0.85, 4, cardRadius + 0.01);
+  const borderMesh = new THREE.Mesh(borderGeo, goldMat);
+  borderMesh.position.z = -0.002;
+  g.add(borderMesh);
+
+  // ApexFin Brand Logo & Diamond Emblem (Top Left)
+  const iconShape = new THREE.Shape();
+  iconShape.moveTo(0, 0.14);
+  iconShape.lineTo(0.12, 0);
+  iconShape.lineTo(0, -0.14);
+  iconShape.lineTo(-0.12, 0);
+  iconShape.closePath();
+  const iconGeo = new THREE.ExtrudeGeometry(iconShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002 });
+  const iconMesh = new THREE.Mesh(iconGeo, goldMat);
+  iconMesh.position.set(-1.22, 0.6, cardDepth / 2 + 0.005);
+  g.add(iconMesh);
+
+  // "APEXFIN" Debossed Metallic Text Block
+  const textBarGeo = new THREE.BoxGeometry(0.72, 0.1, 0.008);
+  const textBar = new THREE.Mesh(textBarGeo, goldMat);
+  textBar.position.set(-0.72, 0.6, cardDepth / 2 + 0.005);
+  g.add(textBar);
+
+  // "PRO VIP" Badge (Top Right)
+  const badgeGeo = new THREE.BoxGeometry(0.42, 0.12, 0.008);
+  const badgeMesh = new THREE.Mesh(badgeGeo, goldMat);
+  badgeMesh.position.set(1.15, 0.6, cardDepth / 2 + 0.005);
+  g.add(badgeMesh);
+
+  // EMV Smart Chip (Left Middle) using metallic core material
+  const chipGeo = new RoundedBoxGeometry(0.44, 0.34, 0.01, 2, 0.04);
+  const chipMesh = new THREE.Mesh(chipGeo, core);
+  chipMesh.position.set(-1.0, 0.12, cardDepth / 2 + 0.006);
+  g.add(chipMesh);
+
+  // Chip Contact Grid Lines
+  const chipLineGeo = new THREE.BoxGeometry(0.4, 0.015, 0.005);
+  const chipLine1 = new THREE.Mesh(chipLineGeo, goldMat);
+  chipLine1.position.set(-1.0, 0.12, cardDepth / 2 + 0.012);
+  g.add(chipLine1);
+
+  // Contactless Tap-To-Pay Symbol (Arcs next to chip)
+  const contactGroup = new THREE.Group();
+  for (let r = 0.06; r <= 0.18; r += 0.04) {
+    const arcGeo = new THREE.TorusGeometry(r, 0.006, 8, 24, Math.PI * 0.6);
+    const arcMesh = new THREE.Mesh(arcGeo, goldMat);
+    arcMesh.rotation.z = -Math.PI * 0.3;
+    contactGroup.add(arcMesh);
+  }
+  contactGroup.position.set(-0.5, 0.12, cardDepth / 2 + 0.006);
+  g.add(contactGroup);
+
+  // Mastercard Overlapping Circles Logo (Bottom Right)
+  const mcRadius = 0.34;
+  const mcCircleGeo = new THREE.CylinderGeometry(mcRadius, mcRadius, 0.008, 32);
+  mcCircleGeo.rotateX(Math.PI / 2);
+
+  const mcRed = new THREE.Mesh(mcCircleGeo, mcRedMat);
+  mcRed.position.set(0.88, -0.52, cardDepth / 2 + 0.006);
+  g.add(mcRed);
+
+  const mcOrange = new THREE.Mesh(mcCircleGeo, mcOrangeMat);
+  mcOrange.position.set(1.18, -0.52, cardDepth / 2 + 0.008);
+  g.add(mcOrange);
+
+  // Embossed Metallic Card Numbers & Expiry
+  const numMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#e6c86e"),
+    metalness: 0.9,
+    roughness: 0.2,
+  });
+
+  const numBlockGeo = new THREE.BoxGeometry(0.48, 0.08, 0.01);
+  for (let i = 0; i < 4; i++) {
+    const block = new THREE.Mesh(numBlockGeo, numMat);
+    block.position.set(-1.05 + i * 0.62, -0.18, cardDepth / 2 + 0.006);
+    g.add(block);
+  }
+
+  // Cardholder Name & Expiry Date
+  const nameGeo = new THREE.BoxGeometry(0.95, 0.06, 0.008);
+  const nameMesh = new THREE.Mesh(nameGeo, numMat);
+  nameMesh.position.set(-0.85, -0.62, cardDepth / 2 + 0.006);
+  g.add(nameMesh);
+
+  // Back of Card: Magnetic Stripe
+  const magStripeGeo = new THREE.BoxGeometry(cardWidth - 0.02, 0.36, 0.005);
+  const magStripeMat = new THREE.MeshStandardMaterial({ color: "#0d0f14", roughness: 0.5, metalness: 0.8 });
+  const magStripe = new THREE.Mesh(magStripeGeo, magStripeMat);
+  magStripe.position.set(0, 0.52, -cardDepth / 2 - 0.004);
+  g.add(magStripe);
+
+  // Back of Card: Signature Strip & Iridescent Glass Hologram Patch
+  const sigGeo = new THREE.BoxGeometry(cardWidth * 0.58, 0.24, 0.005);
+  const sigMat = new THREE.MeshStandardMaterial({ color: "#d8dfea", roughness: 0.8 });
+  const sigMesh = new THREE.Mesh(sigGeo, sigMat);
+  sigMesh.position.set(-0.35, -0.12, -cardDepth / 2 - 0.004);
+  g.add(sigMesh);
+
+  const holoGeo = new THREE.BoxGeometry(0.4, 0.24, 0.005);
+  const holoMesh = new THREE.Mesh(holoGeo, glass);
+  holoMesh.position.set(1.0, -0.12, -cardDepth / 2 - 0.004);
+  g.add(holoMesh);
+
+  // Initial tilt for realistic lighting reflections
+  g.rotation.set(0.22, -0.32, 0.06);
+
+  const object = normalise(g, 1.25);
+
+  return {
+    object,
+    tick: (t) => {
+      // Gentle floating animation with smooth rotation sweeps
+      g.rotation.y = -0.32 + Math.sin(t * 0.45) * 0.24;
+      g.rotation.x = 0.22 + Math.sin(t * 0.35) * 0.08;
+      g.position.y = Math.sin(t * 0.7) * 0.06;
+    },
+  };
+};
+
 const cube = (glass: THREE.Material): HaloBuilt => {
   const g = new THREE.Group();
   const body = new THREE.Group();
@@ -214,6 +382,13 @@ const cube = (glass: THREE.Material): HaloBuilt => {
 };
 
 export const HALO_SHAPES: Record<string, HaloShapeDef> = {
+  masterCard: {
+    id: "masterCard",
+    label: "ApexFin Master Credit Card",
+    alt: "A metallic ApexFin Mastercard credit card floating with realistic reflections above still water",
+    industries: ["fintech", "banking", "finance", "cards", "investing"],
+    build: masterCard,
+  },
   twist: {
     id: "twist",
     label: "Twist",

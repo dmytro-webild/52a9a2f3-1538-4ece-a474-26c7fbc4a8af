@@ -32,13 +32,13 @@ const ease = (i: number) => i * 0.09 + 0.25;
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export default function HeroFloatingCard({
-  shape = "twist",
+  shape = "masterCard",
   shapeDef,
-  title = "All you need, nothing you don't",
+  title = "See your wealth in motion",
   titleMuted,
-  description = "One calm place to start, grow and stay.",
-  primaryButton = { text: "Get started", href: "#" },
-  secondaryButton = { text: "How it works", href: "#" },
+  description = "Track spending, save, and invest on one platform.",
+  primaryButton = { text: "Open an account", href: "#contact" },
+  secondaryButton = { text: "Explore plans", href: "#pricing" },
   className,
 }: HeroFloatingCardProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -207,6 +207,108 @@ export default function HeroFloatingCard({
     const rim = new THREE.PointLight(undefined, 30, 12, 1.5);
     rim.position.set(0, 1.2, -2.2);
     scene.add(rim);
+
+    // 3D Money Flow Visualization ("Spend, Save, Invest")
+    const flowGroup = new THREE.Group();
+    scene.add(flowGroup);
+
+    const nodePositions = [
+      new THREE.Vector3(-2.6, -1.0, 0.4), // Spend
+      new THREE.Vector3(0, -1.8, 1.0),   // Save
+      new THREE.Vector3(2.6, -1.0, 0.4),  // Invest
+    ];
+
+    const nodeColors = [
+      { main: "#0284c7", emissive: "#38bdf8" }, // Spend
+      { main: "#16a34a", emissive: "#4ade80" }, // Save
+      { main: "#d97706", emissive: "#facc15" }, // Invest
+    ];
+
+    const flowNodes: THREE.Group[] = [];
+    nodePositions.forEach((pos, idx) => {
+      const nodeG = new THREE.Group();
+      nodeG.position.copy(pos);
+
+      const ringGeo = new THREE.TorusGeometry(0.36, 0.024, 16, 48);
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(nodeColors[idx].main),
+        emissive: new THREE.Color(nodeColors[idx].emissive),
+        emissiveIntensity: 0.9,
+        metalness: 0.85,
+        roughness: 0.2,
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      nodeG.add(ringMesh);
+
+      const coreGeo = new THREE.SphereGeometry(0.12, 16, 16);
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(nodeColors[idx].emissive),
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      nodeG.add(coreMesh);
+
+      flowGroup.add(nodeG);
+      flowNodes.push(nodeG);
+    });
+
+    const curveSpendToSave = new THREE.CatmullRomCurve3([
+      nodePositions[0],
+      new THREE.Vector3(-1.25, -0.6, 1.2),
+      nodePositions[1],
+    ]);
+
+    const curveSaveToInvest = new THREE.CatmullRomCurve3([
+      nodePositions[1],
+      new THREE.Vector3(1.25, -0.6, 1.2),
+      nodePositions[2],
+    ]);
+
+    const curveInvestToSpend = new THREE.CatmullRomCurve3([
+      nodePositions[2],
+      new THREE.Vector3(0, -2.4, 0.2),
+      nodePositions[0],
+    ]);
+
+    const flowCurves = [curveSpendToSave, curveSaveToInvest, curveInvestToSpend];
+
+    const tubeMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color("#d4af37"),
+      emissive: new THREE.Color("#facc15"),
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.5,
+      roughness: 0.2,
+    });
+
+    flowCurves.forEach((c) => {
+      const tubeGeo = new THREE.TubeGeometry(c, 64, 0.018, 8, false);
+      const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      flowGroup.add(tubeMesh);
+    });
+
+    const orbGeo = new THREE.SphereGeometry(0.065, 12, 12);
+    const orbGlowGeo = new THREE.SphereGeometry(0.13, 12, 12);
+    const orbCoreMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+    const orbGlowMat = new THREE.MeshBasicMaterial({ color: "#ffd700", transparent: true, opacity: 0.65 });
+
+    type OrbItem = { group: THREE.Group; curveIdx: number; offset: number; speed: number };
+    const ORB_TOTAL = 15;
+    const orbList: OrbItem[] = [];
+
+    for (let i = 0; i < ORB_TOTAL; i++) {
+      const orbG = new THREE.Group();
+      const coreM = new THREE.Mesh(orbGeo, orbCoreMat);
+      const glowM = new THREE.Mesh(orbGlowGeo, orbGlowMat);
+      orbG.add(coreM, glowM);
+      flowGroup.add(orbG);
+
+      orbList.push({
+        group: orbG,
+        curveIdx: i % 3,
+        offset: i / ORB_TOTAL,
+        speed: 0.12 + (i % 3) * 0.03,
+      });
+    }
 
     const rtOpts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     let simA = new THREE.WebGLRenderTarget(SIM, SIM, rtOpts);
@@ -439,6 +541,21 @@ export default function HeroFloatingCard({
       tilt.y += tiltV.y * dt;
       card.rotation.set(tilt.x, tilt.y - 0.05, Math.sin(t * 0.7) * 0.012 - tilt.y * 0.04);
       built.tick(reduced ? 0 : t);
+
+      // Update Money Flow Orbs & Nodes Reacting to Scroll
+      const scrollPos = cover.current;
+      orbList.forEach((orb) => {
+        const curve = flowCurves[orb.curveIdx];
+        const progress = (orb.offset + t * orb.speed + scrollPos * 1.5) % 1.0;
+        const pt = curve.getPointAt(progress);
+        orb.group.position.copy(pt);
+      });
+
+      flowNodes.forEach((node, idx) => {
+        node.children[0].rotation.x = t * (0.9 + idx * 0.2);
+        node.children[0].rotation.y = t * (1.2 - idx * 0.1);
+      });
+
       sweepU = 0.62 + tilt.y * 1.5 - tilt.x * 0.9 + (reduced ? 0 : Math.sin(t * 0.45) * 0.12);
       sweepK += ((overCard ? 0.8 : 0.5) - sweepK) * Math.min(1, dt * 4);
       sweep.position.set(-6 + sweepU * 12, 4 - sweepU * 2, 6);
@@ -533,36 +650,87 @@ export default function HeroFloatingCard({
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[38%] bg-[linear-gradient(180deg,transparent_0%,color-mix(in_srgb,var(--water-deep)_75%,transparent)_100%)] lg:h-[30%]" />
         {!reduce && <motion.div aria-hidden="true" style={{ opacity: haze }} className="pointer-events-none absolute inset-0 z-[5] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--sky-light)_55%,transparent)_0%,color-mix(in_srgb,var(--sky-glow)_45%,var(--sky-low))_55%,var(--sky-low)_100%)]" />}
         <motion.div aria-hidden="true" style={{ opacity: shade }} className="pointer-events-none absolute inset-0 z-[6] bg-background" />
-        <motion.div style={reduce ? undefined : { opacity: copyOpacity, y: copyY }} className="pointer-events-none relative z-[4] mx-auto flex h-full w-[var(--container)] flex-col justify-end gap-6 pb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:pb-[clamp(2.5rem,6svh,4rem)]">
-          <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
-            {description && (
-              <BlurReveal as="p" show={ready} y={26} duration={1} delay={ease(2)} className="max-w-[24rem] text-balance text-[length:var(--text-body)] leading-[1.4] text-foreground/80">
-                {description}
-              </BlurReveal>
-            )}
-            <h1 className="max-w-[14ch] text-balance text-[length:var(--text-display)] leading-[1] tracking-[-0.04em] lg:max-w-[min(16ch,44vw)]">
-              <BlurReveal show={ready} y={26} duration={1} delay={ease(3)} className="block">
-                {title}
-              </BlurReveal>
-              {titleMuted && (
-                <BlurReveal show={ready} y={26} duration={1} delay={ease(4)} className="block text-foreground/50">
-                  {titleMuted}
+        <motion.div style={reduce ? undefined : { opacity: copyOpacity, y: copyY }} className="pointer-events-none relative z-[4] mx-auto flex h-full w-[var(--container)] flex-col justify-end gap-6 pb-8 lg:pb-[clamp(2rem,5svh,3.5rem)]">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+            <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+              {description && (
+                <BlurReveal as="p" show={ready} y={26} duration={1} delay={ease(2)} className="max-w-[24rem] text-balance text-[length:var(--text-body)] leading-[1.4] text-foreground/80">
+                  {description}
                 </BlurReveal>
               )}
-            </h1>
+              <h1 className="max-w-[14ch] text-balance text-[length:var(--text-display)] leading-[1] tracking-[-0.04em] lg:max-w-[min(16ch,44vw)]">
+                <BlurReveal show={ready} y={26} duration={1} delay={ease(3)} className="block">
+                  {title}
+                </BlurReveal>
+                {titleMuted && (
+                  <BlurReveal show={ready} y={26} duration={1} delay={ease(4)} className="block text-foreground/50">
+                    {titleMuted}
+                  </BlurReveal>
+                )}
+              </h1>
+            </div>
+            <div className="pointer-events-auto flex gap-3 lg:shrink-0 lg:pb-[0.4rem]">
+              {primaryButton && (
+                <motion.div initial={reduce ? false : { opacity: 0, y: 26 }} animate={ready || reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }} transition={{ duration: 1, ease: EASE, delay: ease(5) }} className="flex flex-1 lg:flex-none">
+                  <DotArrowButton text={primaryButton.text} href={primaryButton.href} className="w-full px-4 lg:w-auto lg:px-6" />
+                </motion.div>
+              )}
+              {secondaryButton && (
+                <motion.div initial={reduce ? false : { opacity: 0, y: 26 }} animate={ready || reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }} transition={{ duration: 1, ease: EASE, delay: ease(6) }} className="flex flex-1 lg:flex-none">
+                  <DotArrowButton text={secondaryButton.text} href={secondaryButton.href} variant="secondary" className="w-full px-4 lg:w-auto lg:px-6" />
+                </motion.div>
+              )}
+            </div>
           </div>
-          <div className="pointer-events-auto flex gap-3 lg:shrink-0 lg:pb-[0.4rem]">
-            {primaryButton && (
-              <motion.div initial={reduce ? false : { opacity: 0, y: 26 }} animate={ready || reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }} transition={{ duration: 1, ease: EASE, delay: ease(5) }} className="flex flex-1 lg:flex-none">
-                <DotArrowButton text={primaryButton.text} href={primaryButton.href} className="w-full px-4 lg:w-auto lg:px-6" />
-              </motion.div>
-            )}
-            {secondaryButton && (
-              <motion.div initial={reduce ? false : { opacity: 0, y: 26 }} animate={ready || reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }} transition={{ duration: 1, ease: EASE, delay: ease(6) }} className="flex flex-1 lg:flex-none">
-                <DotArrowButton text={secondaryButton.text} href={secondaryButton.href} variant="secondary" className="w-full px-4 lg:w-auto lg:px-6" />
-              </motion.div>
-            )}
-          </div>
+
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: 20 }}
+            animate={ready || reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
+            transition={{ duration: 1, ease: EASE, delay: ease(7) }}
+            className="pointer-events-auto grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:gap-4"
+          >
+            <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40 p-3 backdrop-blur-md transition-all duration-300 hover:border-sky-400/50 hover:bg-slate-900/60 lg:p-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-400 shadow-inner">💳</span>
+                <div>
+                  <p className="text-[10px] font-medium text-foreground/60 uppercase tracking-wider">Automated</p>
+                  <h3 className="text-xs font-semibold text-foreground">Spend</h3>
+                </div>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-sm font-bold text-foreground lg:text-base">$1,240<span className="text-[10px] font-normal text-foreground/50">/mo</span></span>
+                <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">0% FX Fee</span>
+              </div>
+            </div>
+
+            <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40 p-3 backdrop-blur-md transition-all duration-300 hover:border-emerald-400/50 hover:bg-slate-900/60 lg:p-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/20 text-xs font-bold text-emerald-400 shadow-inner">🏦</span>
+                <div>
+                  <p className="text-[10px] font-medium text-foreground/60 uppercase tracking-wider">High-Yield</p>
+                  <h3 className="text-xs font-semibold text-foreground">Save</h3>
+                </div>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-sm font-bold text-foreground lg:text-base">$8,500<span className="text-[10px] font-normal text-foreground/50"> vault</span></span>
+                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">4.85% APY</span>
+              </div>
+            </div>
+
+            <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40 p-3 backdrop-blur-md transition-all duration-300 hover:border-amber-400/50 hover:bg-slate-900/60 lg:p-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-amber-500/20 text-xs font-bold text-amber-400 shadow-inner">📈</span>
+                <div>
+                  <p className="text-[10px] font-medium text-foreground/60 uppercase tracking-wider">Smart Sweeps</p>
+                  <h3 className="text-xs font-semibold text-foreground">Invest</h3>
+                </div>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-sm font-bold text-foreground lg:text-base">$24,100<span className="text-[10px] font-normal text-foreground/50"> total</span></span>
+                <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-400">+12.8% YTD</span>
+              </div>
+            </div>
+          </motion.div>
         </motion.div>
       </motion.div>
     </section>
