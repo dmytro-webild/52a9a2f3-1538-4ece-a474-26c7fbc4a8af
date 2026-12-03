@@ -16,7 +16,7 @@ export default function HomePage() {
 
       <div id="home" data-webild-section="HeroFloatingCard" data-webild-section-id="HeroFloatingCard-1" data-section="home">
         <HeroFloatingCard
-          shape="cube"
+          shape="masterCard"
           title="See your wealth in motion"
           description="Track spending, save, and invest on one platform."
           primaryButton={{
